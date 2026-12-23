@@ -132,8 +132,8 @@ function drawPlayers(still) {
     const row = p => {
         const free = isFree(p), first = free && p.restCount >= CONFIG.MAX_REST;
         const types = prep ? [] : getLastGameTypes(p.name, Infinity), past = pastTags(p, types);
-        const kinds = [...new Set(_reco.filter(g => g.people.includes(p)).map(g => g.kind))];
-        const info = kinds.length ? `<em class="why">${prep ? '' : '추천'}${kinds.map(k => `<u data-t="${typeOf(k)}">${k.includes('3') ? '3:1' : k}</u>`).join('')}</em>`
+        const kinds = [...new Set(_reco.filter(g => g.people.includes(p)).map(g => g.kind.includes('3') ? '3:1' : g.kind))]; // 남3·여1과 여3·남1은 함께 3:1로 한 번만
+        const info = kinds.length ? `<em class="why">추천${kinds.map(k => `<u data-t="${typeOf(k)}">${k}</u>`).join('')}</em>`
             : !free ? (prep && p.status === 'waiting' ? '' : `<em class="why">${p.status === 'resting' ? '휴식' : p.status === 'late' ? '늦참' : '미도착'}</em>`)
             : prep ? '' : `<span class="gm"><b>${p.gameCount}</b></span><span class="rs"><b>${p.restCount}</b></span>`;
         return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${kinds.length ? ' fit' : picking && !p.selected ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
@@ -207,7 +207,8 @@ renderPreview = () => {
     const ps = S.selectedIds.map(who), n = ps.length, grew = n > _lastPick;
     _lastPick = n;
     $('.dock').classList.toggle('selecting', n > 0);
-    const slot = (p, hint = '') => p ? `<button class="pl slot${long(p)}${grew && p === ps[n - 1] ? ' new' : ''}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} 빼기">${badge(p)}<span>${esc(p.name)}</span>${icon('x')}</button>` : `<span class="pl slot blank">${hint}</span>`;
+    $('.dock').classList.toggle('picking', n > 0 && n < 4); // 추천이 보이는 동안 대기열 카드 자리를 빌려 씀
+    const slot = p => p ? `<button class="pl slot${long(p)}${grew && p === ps[n - 1] ? ' new' : ''}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} 빼기">${badge(p)}<span>${esc(p.name)}</span>${icon('x')}</button>` : `<span class="pl slot blank"></span>`;
     let a = [ps[0], ps[1]], b = [ps[2], ps[3]], mid = `<small>직접 짜기</small><b>${n}/4</b>`, kind = '', ctl = '';
     if (n === 4) {
         const X = matchContext(), r = evalFour(ps, X), sp = manualSplit(ps, X), gap = Math.abs(sp.sumA - sp.sumB);
@@ -215,11 +216,11 @@ renderPreview = () => {
         const warn = [...r.counts, ...repeatGroups(X, S.selectedIds).map(g => `${g.ids.map(id => who(id).name).join('·')} 이번이 ${g.n + 1}번째`)];
         ctl = `<p class="say"><b>${kind}</b> ${gap ? `급수 합 ${gap}점 차이` : '두 팀 급수 합이 같습니다'}${warn.length ? `<small>${warn.map(esc).join(' / ')}</small>` : ''}</p><button class="plain" onclick="clearSelection()">비우기</button><button class="go" onclick="manualMatch()">대기열 추가</button>`;
     } else if (n) {
-        // 유형마다 1순위부터 번갈아 뽑음. 나머지 추천은 명단에 표시됨
-        const top = [], pairable = n === 2 && !S.selectedIds.some(partnerOf);
-        for (let i = 0; i < CONFIG.RECO_COUNT; i++) _reco.forEach(g => { const p = g.people[i]; if (p && !top.some(t => t.p === p)) top.push({ p, kind:g.kind }); });
-        ctl = `<div class="reco">${top.slice(0, pairable ? 4 : 5).map(t => `<button data-t="${typeOf(t.kind)}" onclick="toggleSelect('${t.p.id}')">${badge(t.p)}<span>${esc(t.p.name)}<small>${t.kind}</small></span></button>`).join('') || '<p>규칙에 맞는 추천이 없습니다. 명단에서 직접 고르세요</p>'}${pairable ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button></div>`;
+        // 기존 앱처럼 유형마다 한 줄. 맞는 사람이 없는 유형도 알려 줌
+        const none = '<p>규칙에 맞는 인원이 없습니다</p>';
+        const line = g => `<div data-t="${typeOf(g.kind)}"><b>${g.kind}</b>${g.people.map(p => `<button class="${sexCls(p)}${long(p)}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} ${p.level} 추천, 고르기"><i>${p.level}</i>${esc(p.name)}</button>`).join('') || none}</div>`;
+        ctl = `<div class="reco">${_reco.map(line).join('') || none}</div><p class="more-pick"><b>${4 - n}명</b> 더 선택하세요</p>${n === 2 && !S.selectedIds.some(partnerOf) ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button>`;
     }
-    $('#previewArea').innerHTML = `<article class="duo make${n ? ' busy' : ''}"${kind ? ` data-t="${typeOf(kind)}"` : ''}><div class="side">${slot(a[0], n ? '' : '이름 누르기')}${slot(a[1])}</div><p class="mid">${mid}</p><div class="side">${slot(b[0])}${slot(b[1])}</div></article>`;
+    $('#previewArea').innerHTML = !n ? '<p class="make guide"><b>직접 짜기</b>대기 인원에서 한 명을 고르면<br>함께 칠 인원을 추천합니다</p>' : `<article class="duo make${n ? ' busy' : ''}"${kind ? ` data-t="${typeOf(kind)}"` : ''}><div class="side">${slot(a[0])}${slot(a[1])}</div><p class="mid">${mid}</p><div class="side">${slot(b[0])}${slot(b[1])}</div></article>`;
     $('#pickCtl').innerHTML = ctl;
 };
