@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>버티컬 새 디자인 (테스트)</title>
+    <!-- 테스트 중 저장을 막는 두 번째 잠금. 구글 시트에서 읽는 것만 되고 저장하는 주소(script.google.com)로는 나가지 못함 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://docs.google.com; connect-src 'self' https://docs.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; form-action 'none'">
+    <link rel="stylesheet" href="styles.css?v=1">
+
+    <!-- 홈 화면에 추가 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f1f2f6">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="버티컬 새 디자인">
+</head>
+<body>
+
+<header class="top">
+    <h1><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 18-6-6-2.796 2.796a1 1 0 0 0 6 6z"/><path d="m19 10 2.316.772a1 1 0 0 1 .684.949v2.535a1 1 0 0 1-.713.958L12 18"/><path d="m3.204 14.796 6 6"/><path d="m6 12 2.786-9.287A1 1 0 0 1 9.744 2h2.535a1 1 0 0 1 .949.684L14 5"/><path d="m8 14 6-9h4a1 1 0 0 1 1 1v4l-9 6"/></svg>버티컬</h1>
+    <span id="currentDate"></span>
+    <p class="stat" id="liveStat"></p>
+    <button class="save-status" id="saveStatus" onclick="retrySave()"><i data-lucide="cloud" class="ic-ok"></i><i data-lucide="cloud-off" class="ic-bad"></i><span id="saveStatusText"></span></button>
+    <button class="menu-btn" onclick="openSheetUI('menuSheet')"><i data-lucide="menu"></i>메뉴</button>
+</header>
+
+<main class="app">
+    <section class="courts" id="sectionCourts" aria-label="코트"><div class="floor" id="courtsRow"></div></section>
+
+    <section class="bench" aria-label="대기 인원">
+        <div id="playerList"></div>
+        <div class="foot">
+            <div class="line pairs"><h3>고정 파트너</h3><div id="pairList"></div></div>
+            <div id="repeatSlot"></div>
+        </div>
+    </section>
+
+    <section class="dock panel-match" id="sectionRight" aria-label="게임 짜기">
+        <div class="queue"><h2>대기열 <b id="queueCount"></b></h2><div id="queueList" aria-label="대기 게임"></div></div>
+        <div id="previewArea" aria-label="직접 짜기"></div>
+        <div class="ctl">
+            <div class="type-tabs">
+                <button class="type-tab active" data-type="auto">자동</button>
+                <button class="type-tab" data-type="doubles_m" data-t="남복">남복</button>
+                <button class="type-tab" data-type="doubles_f" data-t="여복">여복</button>
+                <button class="type-tab" data-type="mixed" data-t="혼복">혼복</button>
+            </div>
+            <button class="go" id="btnAutoMatch"><i data-lucide="zap"></i>자동 매칭</button>
+        </div>
+        <div class="ctl" id="pickCtl"></div>
+    </section>
+</main>
+
+<div class="modal-bg" id="menuSheet">
+    <div class="modal">
+        <div class="modal-top"><h3>메뉴</h3><button class="btn-x" onclick="closeModal('menuSheet')" aria-label="닫기">&times;</button></div>
+        <div class="modal-mid menu" onclick="if(event.target.closest('.item'))closeModal('menuSheet')">
+            <h4>사람</h4>
+            <button class="item" id="btnLoadSheet"><i data-lucide="download"></i>시트 불러오기</button>
+            <button class="item" id="btnAddManual"><i data-lucide="user-plus"></i>사람 직접 추가</button>
+            <h4>기록</h4>
+            <button class="item" id="btnGameLog"><i data-lucide="clipboard-list"></i>게임 기록 <span class="btn-yn no" id="gameExportStatus">N</span></button>
+            <button class="item" id="btnSaveAttendance"><i data-lucide="save"></i>출석 저장 <span class="btn-yn no" id="attExportStatus">N</span></button>
+            <button class="item" id="btnOpenSheet" onclick="window.open('https://docs.google.com/spreadsheets/d/13a8PaYF_DtxtqjIx9ByWOMDZAZjIMJNXWjQP21RpM-U','_blank')"><i data-lucide="external-link"></i>구글시트 이동</button>
+            <h4>코트</h4>
+            <button class="item" id="btnAddCourt"><i data-lucide="plus"></i>코트 추가</button>
+            <div id="courtTools"></div>
+            <div class="wide rule"><label for="restThreshold">우선 투입 <span id="restThresholdVal">6게임</span></label><input type="range" id="restThreshold" min="3" max="15" step="1" value="6"><p id="ruleInfo"></p></div>
+            <h4>마감</h4>
+            <button class="item danger" id="btnEndSession"><i data-lucide="flag"></i>운동 종료</button>
+            <button class="item danger" id="btnResetData"><i data-lucide="trash-2"></i>초기화</button>
+        </div>
+    </div>
+</div>
+<div class="modal-bg" id="personSheet"><div class="modal modal-sm"><div class="modal-top"><h3 id="personTitle"></h3><button class="btn-x" onclick="closeModal('personSheet')" aria-label="닫기">&times;</button></div><div class="modal-mid" id="personBody"></div></div></div>
+
+<div hidden>
+    <button id="btnToggleCourts"></button><button id="btnTogglePlayers"></button><div id="courtsSummary"></div><b id="pairCount"></b>
+    <b id="cntFree"></b><b id="cntReserved"></b><b id="cntAbsent"></b><button class="chip active" data-filter="all"></button><button class="type-tab" data-type="manual"></button>
+</div>
+<!-- MODAL: 시트 불러오기 -->
+<div class="modal-bg" id="modalSheet">
+    <div class="modal">
+        <div class="modal-top"><h3><i data-lucide="table"></i>구글 시트에서 불러오기</h3><button class="btn-x" onclick="closeModal('modalSheet')">&times;</button></div>
+        <div class="modal-mid">
+            <p class="modal-desc">오늘 참석할 인원을 선택하세요.</p>
+            <div class="sheet-list" id="sheetList"><div class="loader"><div class="spin"></div><span>불러오는 중...</span></div></div>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" id="btnSelectAll">전체 선택</button>
+            <button class="btn btn-ghost-sm" id="btnDeselectAll">전체 해제</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-primary-sm" id="btnConfirmImport">선택 추가</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 직접 추가 -->
+<div class="modal-bg" id="modalAdd">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3>선수 직접 추가</h3><button class="btn-x" onclick="closeModal('modalAdd')">&times;</button></div>
+        <div class="modal-mid">
+            <div class="field"><label>이름</label><input type="text" id="inpName" placeholder="이름"></div>
+            <div class="field-row">
+                <div class="field"><label>급수</label><select id="inpLevel"><option value="A">A</option><option value="B">B</option><option value="C" selected>C</option><option value="D">D</option><option value="E">E</option></select></div>
+                <div class="field"><label>성별</label><select id="inpGender"><option value="남">남</option><option value="여">여</option></select></div>
+            </div>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalAdd')">취소</button>
+            <button class="btn btn-primary-sm" id="btnConfirmAdd">추가</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 선수 삭제 확인 (추가 기능) -->
+<div class="modal-bg" id="modalDelPlayer">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3><i data-lucide="alert-triangle"></i>선수 삭제</h3><button class="btn-x" onclick="closeModal('modalDelPlayer')">&times;</button></div>
+        <div class="modal-mid">
+            <div class="del-warn">
+                <div class="del-name" id="delPlayerName"></div>
+                <div class="del-info" id="delPlayerInfo"></div>
+                <div class="del-msg">삭제하면 이 선수의 게임수 · 출석 등<br>오늘의 모든 정보가 사라집니다.</div>
+            </div>
+            <p class="modal-desc" style="margin-top:12px;text-align:center">정말 삭제하시겠습니까?</p>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalDelPlayer')">취소</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-danger-sm" id="btnConfirmDelPlayer">삭제하기</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 매칭 안내 (고정 파트너 · 대기 게임 · 인원 부족 공용) -->
+<div class="modal-bg" id="modalNotice">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3><i data-lucide="alert-triangle"></i><span id="noticeTitle"></span></h3><button class="btn-x" onclick="closeModal('modalNotice')">&times;</button></div>
+        <div class="modal-mid">
+            <div class="del-warn pair-warn">
+                <div class="del-name" id="noticeHead"></div>
+                <div class="del-info" id="noticeInfo"></div>
+            </div>
+            <p class="modal-desc" style="margin-top:12px;text-align:center" id="noticeDesc"></p>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" id="btnNoticeSub"></button>
+            <div style="flex:1"></div>
+            <button class="btn btn-primary-sm" id="btnNoticeMain"></button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 셔틀콕 미체크 안내 -->
+<div class="modal-bg" id="modalArrive">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3><i data-lucide="alert-triangle"></i>도착 확인</h3><button class="btn-x" onclick="closeModal('modalArrive')">&times;</button></div>
+        <div class="modal-mid">
+            <p class="arrive-count" id="arriveCount"></p>
+            <p class="modal-desc">와 있는 사람이 있으면 이름을 눌러 주세요.</p>
+            <div class="arrive-list" id="arriveList"></div>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalArrive')">취소</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-primary-sm" id="btnArriveMatch"></button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 데이터 초기화 확인 (추가 기능) -->
+<div class="modal-bg" id="modalReset">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3><i data-lucide="alert-triangle"></i>데이터 초기화</h3><button class="btn-x" onclick="closeModal('modalReset')">&times;</button></div>
+        <div class="modal-mid">
+            <div class="del-warn">
+                <div class="del-msg">현재 화면의 모든 인원 · 게임 기록 · 코트 진행상황이<br>삭제되고 처음 상태로 돌아갑니다.</div>
+            </div>
+            <p class="modal-desc" style="margin-top:12px;text-align:center">정말 초기화하시겠습니까?<br><span style="font-size:.72rem;color:var(--txt3)">(참가자 명단 · 게임기록 시트는 영향받지 않습니다. 상태 캐시만 삭제됩니다)</span></p>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalReset')">취소</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-danger-sm" id="btnConfirmReset">초기화</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 운동 종료 확인 (추가 기능) -->
+<div class="modal-bg" id="modalEndSession">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3><i data-lucide="flag"></i>운동 종료</h3><button class="btn-x" onclick="closeModal('modalEndSession')">&times;</button></div>
+        <div class="modal-mid">
+            <div class="del-warn">
+                <div class="del-msg" id="endSessionWarn">오늘 저장된 모든 데이터(인원 · 게임 기록 · 코트 진행상황)가<br>구글시트에서도 삭제되고 처음 상태로 돌아갑니다.</div>
+            </div>
+            <p class="modal-desc" style="margin-top:12px;text-align:center">정말 운동을 종료하시겠습니까?</p>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalEndSession')">취소</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-danger-sm" id="btnConfirmEndSession">운동 종료</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 출석 저장 -->
+<div class="modal-bg" id="modalSave">
+    <div class="modal modal-sm">
+        <div class="modal-top"><h3>출석 저장</h3><button class="btn-x" onclick="closeModal('modalSave')">&times;</button></div>
+        <div class="modal-mid">
+            <p class="modal-desc" id="saveDesc"></p>
+            <div class="att-chips" id="attChips"></div>
+        </div>
+        <div class="modal-bot">
+            <button class="btn btn-ghost-sm" onclick="closeModal('modalSave')">취소</button>
+            <button class="btn btn-save-sm" id="btnConfirmSave">저장하기</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: 게임 기록 -->
+<div class="modal-bg" id="modalGameLog">
+    <div class="modal modal-lg">
+        <div class="modal-top">
+            <h3><i data-lucide="clipboard-list"></i>금일 게임 기록</h3>
+            <div style="display:flex;gap:6px;align-items:center">
+                <button class="btn btn-primary-sm" id="btnExportGames"><i data-lucide="upload"></i>시트에 내보내기</button>
+                <button class="btn-x" onclick="closeModal('modalGameLog')">&times;</button>
+            </div>
+        </div>
+        <div class="modal-mid">
+            <div class="log-summary" id="logSummary"></div>
+            <div class="log-list" id="logList">
+                <div style="text-align:center;padding:20px;color:var(--txt3)">아직 완료된 게임이 없습니다</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-bg" id="modalPlayerGames">
+    <div class="modal modal-sm">
+        <div class="modal-top">
+            <h3><i data-lucide="history"></i><span id="playerGamesTitle">최근 게임</span></h3>
+            <button class="btn-x" onclick="closeModal('modalPlayerGames')">&times;</button>
+        </div>
+        <div class="modal-mid">
+            <div class="log-list" id="playerGamesList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- STATUS DROPDOWN (공유, JS에서 위치 조정) -->
+<div class="status-dropdown" id="statusDropdown">
+    <button class="sd-item" data-status="waiting"><i data-lucide="check"></i> 대기</button>
+    <button class="sd-item" data-status="resting"><i data-lucide="coffee"></i> 휴식</button>
+    <button class="sd-item" data-status="late"><i data-lucide="clock"></i> 늦참</button>
+</div>
+
+<div class="toast-box" id="toastBox"></div>
+
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-msg">내보내는 중...</div>
+</div>
+
+<script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+<script src="app.js?v=1"></script>
+<script src="ui.js?v=1"></script>
+<script>
+lucide.createIcons();
+let _liQ = false;
+new MutationObserver(() => {
+    if (_liQ) return; _liQ = true;
+    requestAnimationFrame(() => { _liQ = false; if (document.querySelector('i[data-lucide]')) lucide.createIcons(); });
+}).observe(document.body, { childList: true, subtree: true });
+</script>
+</body>
+</html>
