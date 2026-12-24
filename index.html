@@ -3,9 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>버티컬 새 디자인 (테스트)</title>
-    <!-- 테스트 중 저장을 막는 두 번째 잠금. 구글 시트에서 읽는 것만 되고 저장하는 주소(script.google.com)로는 나가지 못함 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://docs.google.com; connect-src 'self' https://docs.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; form-action 'none'">
+    <title>버티컬 새 디자인</title>
     <link rel="stylesheet" href="styles.css?v=4">
 
     <!-- 홈 화면에 추가 -->
@@ -273,7 +271,7 @@
 </div>
 
 <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script src="ui.js?v=4"></script>
 <script>
 lucide.createIcons();
@@ -282,6 +280,14 @@ new MutationObserver(() => {
     if (_liQ) return; _liQ = true;
     requestAnimationFrame(() => { _liQ = false; if (document.querySelector('i[data-lucide]')) lucide.createIcons(); });
 }).observe(document.body, { childList: true, subtree: true });
+
+// 인터넷이 끊겨도 다시 열리도록, 화면이 다 뜨면 쓴 파일을 sw.js에 맡겨 보관. 실패해도 앱은 그대로 쓸 수 있음
+if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(async () => {
+    try {
+        await navigator.serviceWorker.register('sw.js');
+        (await navigator.serviceWorker.ready).active.postMessage([location.href, ...performance.getEntriesByType('resource').map(r => r.name)]);
+    } catch (e) { console.warn('오프라인 보관 실패', e); }
+}, 3000));
 </script>
 </body>
 </html>

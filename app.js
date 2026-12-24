@@ -18,8 +18,8 @@ const CONFIG = {
     GAME_LOG_TAB: '게임매칭',
     ATT_LOG_TAB: '출석기록',
     STATE_TAB: '상태',
-    // 테스트 중이라 비워 둠. 비어 있으면 시트에서 참가자 명단만 읽고 아무것도 저장하지 않음 (README의 '저장을 켜려면')
-    APPS_SCRIPT_URL: '',
+    // 기존 앱과 같은 저장 주소. 비우면 시트에서 참가자 명단만 읽고 아무것도 저장하지 않음 (README의 '저장을 끄려면')
+    APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwkn8rg-pFcnaNz4_KFe_GgmxMeDuklGh6ln-bDpPjZk0vViCrabfTRNC8q9v4hAPs/exec',
     DEFAULT_COURTS: 3,
     LV: { A:5, B:4, C:3, D:2, E:1 },
     // 우선 투입 권장값: 평균으로 쉬는 게임 수(기다리는 인원 / 4)보다 REST_OVER게임 더 쉬면 다음 매칭에 먼저 투입. 적어도 REST_MIN게임
@@ -1581,8 +1581,8 @@ function setRestThreshold(val) {
 }
 
 // ============ 자동 저장 / 복원 (추가 기능: localStorage) ============
-// 기존 앱과 주소 앞부분이 같아 기기 저장소를 함께 쓰므로 이름을 다르게 둠
-const STORAGE_KEY = 'vertical_badminton_new_state_v1';
+// 기존 앱과 같은 이름이라, 어느 앱으로 열어도 오늘 하던 곳에서 이어짐. 저장을 끈 테스트 기록은 다른 이름에 두어 실제 기록과 섞이지 않음
+const STORAGE_KEY = CONFIG.APPS_SCRIPT_URL ? 'vertical_badminton_state_v1' : 'vertical_badminton_new_state_v1';
 
 function todayStr() {
     const d = new Date();
