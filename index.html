@@ -6,7 +6,7 @@
     <title>버티컬 새 디자인 (테스트)</title>
     <!-- 테스트 중 저장을 막는 두 번째 잠금. 구글 시트에서 읽는 것만 되고 저장하는 주소(script.google.com)로는 나가지 못함 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://docs.google.com; connect-src 'self' https://docs.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; form-action 'none'">
-    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="styles.css?v=4">
 
     <!-- 홈 화면에 추가 -->
     <link rel="manifest" href="manifest.json">
@@ -29,12 +29,13 @@
 <main class="app">
     <section class="courts" id="sectionCourts" aria-label="코트"><div class="floor" id="courtsRow"></div></section>
 
-    <section class="bench" aria-label="대기 인원">
+    <section class="bench" aria-label="인원 목록">
         <div id="playerList"></div>
         <div class="foot">
             <div class="line pairs"><h3>고정 파트너</h3><div id="pairList"></div></div>
             <div id="repeatSlot"></div>
         </div>
+        <div class="others" id="busyList"></div>
     </section>
 
     <section class="dock panel-match" id="sectionRight" aria-label="게임 짜기">
@@ -273,7 +274,7 @@
 
 <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script src="app.js?v=2"></script>
-<script src="ui.js?v=3"></script>
+<script src="ui.js?v=4"></script>
 <script>
 lucide.createIcons();
 let _liQ = false;

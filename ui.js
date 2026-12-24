@@ -22,12 +22,12 @@ const badge = p => `<i class="av ${sexCls(p)}">${esc(p.level)}</i>`;
 /** 색 이름. 3:1은 기록과 같이 '혼합' */
 const typeOf = k => k.includes('3') ? '혼합' : k;
 
-/** 이름 밑 한 줄에 보여 줄 지난 게임 수 */
-const PAST_MAX = 10;
+/** 급수 · 이름 아래 한 줄에 보여 줄 지난 게임 수. 아래쪽 좁은 줄(대기열 · 게임중)은 적게 */
+const PAST_MAX = 10, PAST_NARROW = 6;
 const showPast = (id, i) => showPlayerGames(who(id).name, i);
-/** 이름 밑 지난 게임. 기존 앱처럼 최근 게임이 맨 앞이고, 누르면 그 게임의 상대가 보임. 한 줄을 넘으면 남은 수를 적고 인원 창에서 모두 보여줌 */
-const pastTags = (p, types) => {
-    const n = types.length > PAST_MAX ? PAST_MAX - 1 : types.length;
+/** 급수 · 이름 아래 지난 게임. 기존 앱처럼 최근 게임이 맨 앞이고, 누르면 그 게임의 상대가 보임. 한 줄을 넘으면 남은 수를 적고 인원 창에서 모두 보여줌 */
+const pastTags = (p, types, max = PAST_MAX) => {
+    const n = types.length > max ? max - 1 : types.length;
     return n ? `<div class="tags">${types.slice(0, n).map((t, i) => `<button data-t="${t}" onclick="showPast('${p.id}',${i})" aria-label="${esc(p.name)} ${i ? `${i + 1}번째 전` : '바로 전'} 게임 ${t}, 상대 보기">${t}</button>`).join('')}${types.length > n ? `<button onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 지난 게임 모두 보기">+${types.length - n}</button>` : ''}</div>` : '';
 };
 
@@ -98,19 +98,33 @@ function tapCock(id, evt) {
     clearTimeout(_holdTimer);
     _holdTimer = setTimeout(settle, 2050);
 }
-/** 휴식 · 늦참은 바로 넣지 않고 상태부터 보여줌 */
+/** 대기열 · 코트에 들어가 있는 사람과 그 자리 이름. 들어간 게임 순서대로 */
+function seats() {
+    const at = new Map(), put = (g, name) => [...g.teamA, ...g.teamB].forEach(id => at.set(id, name));
+    S.queue.forEach(g => put(g, '대기열'));
+    S.courts.forEach(c => c.game && put(c.game, c.name));
+    return at;
+}
+/** 직접 고를 수 있는 사람. 추천이 아니어도 고를 수 있음 */
+const canPick = p => p.status === 'waiting' && !inQueue(p.id);
+/** 휴식 · 늦참 · 대기열 · 게임중인 사람은 고르지 않고 상태와 기록을 보여줌 */
 function tapName(id) {
-    if (['late', 'resting'].includes(who(id).status)) openPerson(id);
-    else toggleSelect(id);
+    if (canPick(who(id))) toggleSelect(id);
+    else openPerson(id);
 }
 const bench = $('.bench');
-const HEAD = 40, ROW_MIN = 40, ROW_MAX = 60; // HEAD = 머리줄과 아래 여백
-/** 사람 수에 맞춰 한 줄 높이를 정함. 많으면 한 화면에 들어오게 낮춤 */
+const HEAD = 40, PEEK = 44, ROW_MIN = 40, ROW_MAX = 60; // HEAD = 머리줄과 아래 여백, PEEK = 아래쪽 명단의 머리글과 첫 줄이 걸쳐 보일 자리
+/** 기다리는 사람 수에 맞춰 한 줄 높이를 정함. 많으면 한 화면에 들어오게 낮추고, 아래에 명단이 더 있는 것도 보이게 함 */
 function fitRows() {
     const rows = c => Math.max(0, ...[...$$(`.col.${c} .list`)].map(l => l.children.length));
-    const w = rows('w'), m = rows('m'), room = bench.clientHeight - HEAD;
+    const w = rows('w'), m = rows('m'), room = bench.clientHeight - HEAD - (innerWidth > 600 && $('#busyList').firstChild ? PEEK : 0);
     const h = Math.min(w ? (room - $('.foot').offsetHeight) / w : ROW_MAX, m ? room / m : ROW_MAX);
     bench.style.setProperty('--h', Math.max(ROW_MIN, Math.min(ROW_MAX, Math.floor(h))) + 'px');
+}
+/** 여자 · 남자를 몇 줄씩 세울지 [여자, 남자]. 가장 긴 줄이 짧아지면 많은 쪽을 두 줄로 나눔 */
+function split(w, m) {
+    const tall = ([a, b]) => Math.max(Math.ceil(w / a), Math.ceil(m / b));
+    return [[1, 1], [1, 2], [2, 1]].reduce((a, b) => tall(b) < tall(a) ? b : a);
 }
 
 function drawPlayers(still) {
@@ -122,7 +136,10 @@ function drawPlayers(still) {
     const isFree = p => p.status === 'waiting' && isHere(p);
     const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
     const group = p => isFree(p) ? 0 : p.status === 'resting' ? 1 : 2;
-    const list = S.players.filter(p => p.status !== 'playing' && !inQueue(p.id));
+    // 대기열 · 게임중인 사람은 아래에 따로 보여줌. 대기열 다음에 코트 순서
+    const seat = seats(), order = [...seat.keys()], isBusy = p => p.status === 'playing' || seat.has(p.id);
+    const busy = S.players.filter(isBusy).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const list = S.players.filter(p => !isBusy(p));
     list.sort(prep ? byName : (a, b) => group(a) - group(b) || (group(a) ? 0 : b.restCount - a.restCount || a.gameCount - b.gameCount) || byName(a, b));
     if (Date.now() < _hold) {
         const at = p => { const i = _shown.indexOf(p.id); return i < 0 ? 999 : i; };
@@ -131,26 +148,33 @@ function drawPlayers(still) {
     _shown = list.map(p => p.id);
 
     const row = p => {
-        const free = isFree(p), first = free && p.restCount >= X.restLimit;
-        const types = prep ? [] : getLastGameTypes(p.name, Infinity), past = pastTags(p, types);
+        const at = isBusy(p) ? esc(seat.get(p.id) || '게임중') : '', free = !at && isFree(p), first = free && p.restCount >= X.restLimit;
+        const types = prep ? [] : getLastGameTypes(p.name, Infinity), past = pastTags(p, types, at ? PAST_NARROW : PAST_MAX);
         const kinds = [...new Set(_reco.filter(g => g.people.includes(p)).map(g => g.kind.includes('3') ? '3:1' : g.kind))]; // 남3·여1과 여3·남1은 함께 3:1로 한 번만
-        const info = kinds.length ? `<em class="why">추천${kinds.map(k => `<u data-t="${typeOf(k)}">${k}</u>`).join('')}</em>`
+        const tip = kinds.length ? `<em class="why tip"><span>${kinds.map(k => `<u data-t="${typeOf(k)}">${k}</u>`).join('')}</span><i>추천</i></em>` : '';
+        const info = at ? (prep ? `<em class="why">${at}</em>` : `<span class="gm"><b>${p.gameCount}</b></span><em class="rs">${at}</em>`)
             : !free ? (prep && p.status === 'waiting' ? '' : `<em class="why">${p.status === 'resting' ? '휴식' : p.status === 'late' ? '늦참' : '미도착'}</em>`)
             : prep ? '' : `<span class="gm"><b>${p.gameCount}</b></span><span class="rs"><b>${p.restCount}</b></span>`;
-        return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${kinds.length ? ' fit' : picking && !p.selected ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
-            <button class="pick" onclick="tapName('${p.id}')" aria-pressed="${!!p.selected}"><span class="lv">${badge(p)}${partnerOf(p.id) ? icon('link') : ''}</span><strong>${esc(p.name)}</strong>${info}</button>${past}
+        return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${kinds.length ? ' fit' : ''}${picking && !canPick(p) ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
+            <button class="pick" onclick="tapName('${p.id}')" ${at ? 'aria-haspopup="dialog"' : `aria-pressed="${!!p.selected}"`}><span class="lv">${badge(p)}${partnerOf(p.id) ? icon('link') : ''}</span><strong>${esc(p.name)}</strong>${tip}${info}</button>${past}
             <button class="cock${p.shuttle ? ' in' : ''}${_popped === p.id ? ' pop' : ''}" role="checkbox" aria-checked="${!!p.shuttle}" aria-label="${esc(p.name)} 셔틀콕 제출" onclick="tapCock('${p.id}',event)"><span>${COCK}</span></button>
-            <button class="more" onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 상태와 기록">${icon('ellipsis-vertical')}</button></div>`;
+            ${at ? '' : `<button class="more" onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 상태와 기록">${icon('ellipsis-vertical')}</button>`}</div>`;
     };
 
     const W = list.filter(p => p.gender === '여'), M = list.filter(p => p.gender !== '여');
     // 여자 왼쪽, 남자 오른쪽은 항상 같음. 시작 전에 인원이 많으면 많은 쪽을 두 줄로 나눔
-    const tall = ([w, m]) => Math.max(Math.ceil(W.length / w), Math.ceil(M.length / m));
-    const [wc, mc] = !prep || tall([1, 1]) * ROW_MAX <= bench.clientHeight - HEAD ? [1, 1] : [[1, 1], [1, 2], [2, 1]].reduce((a, b) => tall(b) < tall(a) ? b : a);
-    const col = (label, cls, ps, n) => {
+    const [wc, mc] = prep && Math.max(W.length, M.length) * ROW_MAX > bench.clientHeight - HEAD ? split(W.length, M.length) : [1, 1];
+    const cards = (ps, n) => {
         const k = Math.ceil(ps.length / n), lists = Array.from({ length:n }, (_, i) => ps.slice(i * k, (i + 1) * k)).filter(a => a.length);
-        return `<section class="col ${cls}"><header><h2>${label} <b>${ps.filter(isFree).length}</b>${prep && shuttleMode() ? `<small>/ ${ps.length}</small>` : ''}</h2>${prep ? (cls === 'm' ? '<p>셔틀콕을 낸 사람을 체크하세요</p>' : '') : '<span>게임</span><span>쉼</span><span>콕</span>'}</header>
-            ${lists.length ? `<div class="lists">${lists.map(a => `<div class="list">${a.map(row).join('')}</div>`).join('')}</div>` : '<p class="nobody">지금 기다리는 사람이 없습니다</p>'}</section>`;
+        return `<div class="lists" style="--n:${n}">${lists.map(a => `<div class="list">${a.map(row).join('')}</div>`).join('')}</div>`;
+    };
+    const col = (label, cls, ps, n) => `<section class="col ${cls}"><header><h2>${label} <b>${ps.filter(isFree).length}</b>${prep && shuttleMode() ? `<small>/ ${ps.length}</small>` : ''}</h2>${prep ? (cls === 'm' ? '<p>셔틀콕을 낸 사람을 체크하세요</p>' : '') : '<span>게임</span><span>쉼</span><span>콕</span>'}</header>
+            ${ps.length ? cards(ps, n) : '<p class="nobody">지금 기다리는 사람이 없습니다</p>'}</section>`;
+    // 아래쪽은 명단 전체를 보고 나눔. 누가 들어가 있든 칸이 바뀌지 않게
+    const women = S.players.filter(p => p.gender === '여').length, [bw, bm] = split(women, S.players.length - women);
+    const under = (label, ps, n) => {
+        const inGame = ps.filter(p => p.status === 'playing').length, count = (t, k) => k ? `<span>${t} <b>${k}</b></span>` : '';
+        return `<section style="--n:${n}">${ps.length ? `<h3>${label}${count('대기열', ps.length - inGame)}${count('게임중', inGame)}</h3>${cards(ps, n)}` : ''}</section>`;
     };
 
     const before = new Map([...$$('.row')].map(r => [r.dataset.id, r.getBoundingClientRect()]));
@@ -159,6 +183,8 @@ function drawPlayers(still) {
     bench.className = `bench${prep ? ' prep' : ''}${wc + mc > 2 ? ` c${wc}${mc}` : ''}`;
     $('#playerList').innerHTML = S.players.length ? col('여자', 'w', W, wc) + col('남자', 'm', M, mc)
         : `<div class="begin"><h2>오늘 온 사람을 불러오세요</h2><button class="go" onclick="loadFromSheet()">시트 불러오기</button><button class="plain" onclick="$('#btnAddManual').click()">한 명씩 직접 추가</button></div>`;
+    $('#busyList').style.setProperty('--n', bw + bm);
+    $('#busyList').innerHTML = busy.length ? under('여자', busy.filter(p => p.gender === '여'), bw) + under('남자', busy.filter(p => p.gender !== '여'), bm) : '';
     $('#repeatSlot').innerHTML = repeatHtml(repeatGroups(X), n => `${n}게임`);
     _popped = null;
     fitRows();
@@ -181,7 +207,7 @@ function openPerson(id) {
     $('#personTitle').innerHTML = `${badge(p)}${esc(p.name)}`;
     const st = (v, t) => `<button class="${p.status === v ? 'on' : ''}" onclick="changeStatusDirect('${id}','${v}')">${t}</button>`;
     $('#personBody').innerHTML = `<div class="nums"><p><b>${p.gameCount}</b>게임</p><p><b>${p.restCount}</b>쉼</p>${mate ? `<p class="mate">${icon('link')}${esc(who(mate).name)}<small>고정 파트너</small></p>` : ''}</div>
-        ${p.status === 'playing' ? '<p class="note">지금 게임중이라 상태를 바꿀 수 없습니다</p>' : `<div class="seg">${st('waiting', '대기')}${st('resting', '휴식')}${st('late', '늦참')}</div>`}
+        ${p.status === 'playing' ? '<p class="note">지금 게임중이라 고르거나 상태를 바꿀 수 없습니다</p>' : `${inQueue(id) ? '<p class="note">대기열에 있어 지금은 고를 수 없습니다</p>' : ''}<div class="seg">${st('waiting', '대기')}${st('resting', '휴식')}${st('late', '늦참')}</div>`}
         <button class="shuttle-row ${p.shuttle ? 'in' : ''}" role="switch" aria-checked="${!!p.shuttle}" onclick="toggleShuttle('${id}',event)">${COCK}셔틀콕 ${p.shuttle ? '냈습니다' : '아직 안 냈습니다'}<i></i></button>
         <h4>지난 게임 <small>누르면 상대가 보입니다</small></h4>
         <div class="past">${types.length ? types.map((t, i) => `<button data-t="${t}" onclick="showPast('${id}',${i})">${t}</button>`).join('') : '<p class="note">아직 없습니다</p>'}</div>
