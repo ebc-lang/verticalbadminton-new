@@ -1,10 +1,10 @@
 @import url('https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css');
-/* 바탕은 흑백, 색은 사람과 게임 유형에만. 남자 파랑, 여자 장미, 혼복은 둘을 섞은 보라. 검은 버튼 = 지금 할 일
+/* 바탕은 흑백, 색은 사람과 게임 유형에만. 남자 파랑, 여자 장미, 혼복은 둘을 섞은 보라. 초록은 추천에만. 검은 버튼 = 지금 할 일
    글자: 명단 이름 14~17, 코트와 대기열 이름 13.5, 버튼 12~13, 안내 11. 글자는 작아도 누르는 자리는 그대로 넓게 둠 */
 :root {
     --bg:#f1f2f6; --card:#fff; --ink:#15171c; --sub:#596070; --line:#e6e8ee; --edge:#c6cad6; --idle:#7d8494;
     --blue:#2350dc; --blue2:#e8eefd; --rose:#d42f5b; --rose2:#fdeaef;
-    --amb:#ffc42e; --warn:#a84a06; --red:#c4281c; --r:8px; --r2:5px;
+    --amb:#ffc42e; --warn:#a84a06; --red:#c4281c; --rec:#08803f; --r:8px; --r2:5px;
     --txt:var(--ink); --txt2:var(--sub); --txt3:var(--sub); --amber:var(--warn); --brd:var(--line);
     --t:#4a5168; --t2:#eceef3; --t3:#bfc4d1;
     --font:'Wanted Sans Variable','Wanted Sans',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
@@ -72,12 +72,12 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 .first { background:var(--c2); } .first .lv .av { background:var(--c); color:#fff; } .first .rs b { color:var(--c); } .first .cock.in span { background:#fff; }
 .on { background:var(--ink); color:#fff; border-color:var(--ink); } .on+.row { border-color:transparent; } .on .more { color:#c0c5d1; } .on .rs b { color:#fff; }
 .dim>* { opacity:.5; } /* 고르는 동안 고를 수 없는 사람만 */
-.why { flex:none; min-width:98px; font-style:normal; font-weight:600; font-size:11.5px; text-align:center; color:var(--sub); } .why u { display:inline-block; text-decoration:none; padding:3px 6px; margin:0 1px; border-radius:var(--r2); background:var(--t); color:#fff; font-size:11px; font-weight:700; }
-/* 추천은 왼쪽 띠와 이름 옆 표시로만. 게임 · 쉼은 그대로 둠. 자리가 모자라면 '추천' 글자만 다음 줄로 밀려 가려짐 */
-.fit { box-shadow:inset 4px 0 0 var(--ink); } .fit .pick strong { flex:none; } .tip { --th:clamp(16px,calc(var(--h)*.36),19px); flex:1; min-width:0; height:var(--th); margin:0 -16px 0 6px; display:flex; flex-flow:row-reverse wrap; justify-content:flex-end; overflow:hidden; white-space:nowrap; line-height:var(--th); } .tip i { margin-right:4px; font-style:normal; font-weight:700; color:var(--ink); } .tip span { display:flex; gap:2px; } .tip span u { margin:0; padding:0 4px; }
-.list { container-type:inline-size; } @container (max-width:370px) { .fit :is(.gm,.rs) { display:none; } .fit .tip { margin-right:0; } } /* 아이패드 미니 가로보다 좁은 칸은 숫자 자리를 추천에 내줌 */
+.why { flex:none; min-width:98px; font-style:normal; font-weight:600; font-size:11.5px; text-align:center; color:var(--sub); }
+/* 추천은 왼쪽 띠와 이름 옆 '추천' 표시로만. 게임 · 쉼은 화면이 좁아도 늘 보임. 긴 이름이라 자리가 모자라면 표시는 다음 줄로 밀려 가려지고 띠만 남음 */
+.fit { box-shadow:inset 4px 0 0 var(--rec); } .fit .pick strong { flex:none; } .tip { --th:clamp(16px,calc(var(--h)*.34),19px); flex:1; min-width:0; height:var(--th); margin:0 -16px 0 6px; overflow:hidden; line-height:var(--th); text-align:left; } .tip::before { content:'\200b'; } .tip b { display:inline-block; vertical-align:top; padding:0 5px; border-radius:var(--r2); background:var(--rec); color:#fff; font-weight:700; letter-spacing:-.02em; }
+.list { container-type:inline-size; }
 .away:not(.on) { background:#f8f9fb; } .away:not(.on) .pick strong { color:var(--idle); } .on .why { color:#c0c5d1; } .away .lv .av { color:var(--idle); background:#e9ebf1; }
-.prep .why { position:absolute; left:calc(19px + var(--s)); bottom:calc(var(--h)*.08); min-width:0; font-size:11px; line-height:1; } .prep .tip { right:88px; height:15px; line-height:15px; margin:0; } .prep .why u { padding:1px 4px; } .prep .tip span u { padding:0 4px; } .prep .pick:has(.why) strong { transform:translateY(-38%); }
+.prep .why { position:absolute; left:calc(19px + var(--s)); bottom:calc(var(--h)*.08); min-width:0; font-size:11px; line-height:1; } .prep .tip { --th:15px; right:88px; line-height:15px; margin:0; } .prep .pick:has(.why) strong { transform:translateY(-38%); }
 .line { padding-top:8px; } .line h3 { font-size:11px; font-weight:600; color:var(--sub); margin:0 0 4px 4px; } .line>div { display:flex; flex-wrap:wrap; gap:6px; }
 .pair { display:flex; align-items:center; background:#fff; border-radius:var(--r); font-weight:700; white-space:nowrap; } .pair button { height:40px; padding-left:11px; } .pair button+button { width:40px; padding:0; display:grid; place-items:center; color:var(--sub); } .pair b { color:var(--sub); font-weight:600; margin-left:3px; } .pair.on { background:var(--ink); color:#fff; } .pair.on b,.pair.on svg { color:#c0c5d1; }
 .again>div { gap:2px 14px; padding-left:4px; max-height:63px; overflow-y:auto; } /* 많아지면 세 줄 남짓만 보이고 밀어서 봄 */ .again span { font-size:11.5px; font-weight:600; white-space:nowrap; } .again span b { color:var(--warn); font-weight:700; }
@@ -90,7 +90,6 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 .tags button { position:relative; flex:0 1 31px; height:100%; font-size:11px; font-weight:700; line-height:1; letter-spacing:-.04em; white-space:nowrap; color:color-mix(in srgb,var(--t) 86%,#000); background:color-mix(in srgb,var(--t) 15%,#fff); border-radius:var(--r2); pointer-events:auto; }
 .tags button::before { content:''; position:absolute; inset:0 -1.5px calc(var(--lb)*-1); } /* 누르는 자리는 줄 아래 끝까지. 이름 쪽으로는 넓히지 않음: 고르다가 기록 창이 뜨지 않게 */
 .first .tags button { background:#fff; } .on .tags button { background:rgba(255,255,255,.17); color:var(--t3); }
-.why:not(.tip) u:first-of-type { margin-left:4px; }
 /* 대기열 · 게임중인 사람: 기다리는 사람 아래에 낮고 옅은 줄로. 볼 수만 있고 고를 수는 없음 */
 .others { grid-area:b; --h:40px; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); column-gap:14px; } .others:not(:empty) { padding-top:10px; } .others section { grid-column:span var(--n); }
 .others h3 { display:flex; align-items:center; gap:10px; height:26px; padding-left:4px; font-size:12px; } .others h3 span { font-size:11px; font-weight:600; color:var(--sub); } .others h3 b { font-weight:800; color:var(--ink); }
@@ -135,7 +134,7 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
     .make { height:clamp(62px,9.6dvh,72px); } .ctl { flex:none; min-height:104px; flex-wrap:wrap; align-content:space-between; gap:8px; } .type-tabs { flex:1 0 100%; } .ctl .go { flex:1; }
     .picking #queueList { display:none; } .picking .queue { flex:0 0 auto; } .picking #pickCtl { flex:1; align-content:flex-end; } .picking .reco { flex:1 0 100%; min-height:159px; } .picking .plain { height:40px; padding:0 12px; } .say { flex:1 0 100%; }
 }
-@media (orientation:portrait) { .wide-only { display:none; } .prep .why { letter-spacing:-.04em; } .prep .why u { padding:1px 3px; } .prep .tip span u { padding:0 3px; } .prep .tip i { margin-right:3px; } }
+@media (orientation:portrait) { .wide-only { display:none; } .prep .why { letter-spacing:-.04em; } }
 
 /* ---- 창 ---- */
 .modal-bg { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:16px; background:rgba(21,23,28,.5); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s; }

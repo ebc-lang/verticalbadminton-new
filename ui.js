@@ -150,12 +150,11 @@ function drawPlayers(still) {
     const row = p => {
         const at = isBusy(p) ? esc(seat.get(p.id) || '게임중') : '', free = !at && isFree(p), first = free && p.restCount >= X.restLimit;
         const types = prep ? [] : getLastGameTypes(p.name, Infinity), past = pastTags(p, types, at ? PAST_NARROW : PAST_MAX);
-        const kinds = [...new Set(_reco.filter(g => g.people.includes(p)).map(g => g.kind.includes('3') ? '3:1' : g.kind))]; // 남3·여1과 여3·남1은 함께 3:1로 한 번만
-        const tip = kinds.length ? `<em class="why tip"><span>${kinds.map(k => `<u data-t="${typeOf(k)}">${k}</u>`).join('')}</span><i>추천</i></em>` : '';
+        const reco = _reco.some(g => g.people.includes(p)), tip = reco ? '<em class="why tip"><b>추천</b></em>' : ''; // 어떤 복식인지는 왼쪽 추천 칸에만
         const info = at ? (prep ? `<em class="why">${at}</em>` : `<span class="gm"><b>${p.gameCount}</b></span><em class="rs">${at}</em>`)
             : !free ? (prep && p.status === 'waiting' ? '' : `<em class="why">${p.status === 'resting' ? '휴식' : p.status === 'late' ? '늦참' : '미도착'}</em>`)
             : prep ? '' : `<span class="gm"><b>${p.gameCount}</b></span><span class="rs"><b>${p.restCount}</b></span>`;
-        return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${kinds.length ? ' fit' : ''}${picking && !canPick(p) ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
+        return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${reco ? ' fit' : ''}${picking && !canPick(p) ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
             <button class="pick" onclick="tapName('${p.id}')" ${at ? 'aria-haspopup="dialog"' : `aria-pressed="${!!p.selected}"`}><span class="lv">${badge(p)}${partnerOf(p.id) ? icon('link') : ''}</span><strong>${esc(p.name)}</strong>${tip}${info}</button>${past}
             <button class="cock${p.shuttle ? ' in' : ''}${_popped === p.id ? ' pop' : ''}" role="checkbox" aria-checked="${!!p.shuttle}" aria-label="${esc(p.name)} 셔틀콕 제출" onclick="tapCock('${p.id}',event)"><span>${COCK}</span></button>
             ${at ? '' : `<button class="more" onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 상태와 기록">${icon('ellipsis-vertical')}</button>`}</div>`;
