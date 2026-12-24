@@ -6,7 +6,7 @@
     <title>버티컬 새 디자인 (테스트)</title>
     <!-- 테스트 중 저장을 막는 두 번째 잠금. 구글 시트에서 읽는 것만 되고 저장하는 주소(script.google.com)로는 나가지 못함 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://docs.google.com; connect-src 'self' https://docs.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; form-action 'none'">
-    <link rel="stylesheet" href="styles.css?v=2">
+    <link rel="stylesheet" href="styles.css?v=3">
 
     <!-- 홈 화면에 추가 -->
     <link rel="manifest" href="manifest.json">
@@ -67,7 +67,11 @@
             <h4>코트</h4>
             <button class="item" id="btnAddCourt"><i data-lucide="plus"></i>코트 추가</button>
             <div id="courtTools"></div>
-            <div class="wide rule"><label for="restThreshold">우선 투입 <span id="restThresholdVal">6게임</span></label><input type="range" id="restThreshold" min="3" max="15" step="1" value="6"><p id="ruleInfo"></p></div>
+            <div class="wide rule">
+                <div class="rule-top"><label for="restThreshold">우선 투입 <b id="restThresholdVal"></b><small id="restInfo"></small></label><div class="seg"><button id="btnRestAuto">자동</button><button id="btnRestPick">직접 선택</button></div></div>
+                <input type="range" id="restThreshold" min="3" max="15" step="1">
+                <p id="ruleInfo"></p>
+            </div>
             <h4>마감</h4>
             <button class="item danger" id="btnEndSession"><i data-lucide="flag"></i>운동 종료</button>
             <button class="item danger" id="btnResetData"><i data-lucide="trash-2"></i>초기화</button>
@@ -268,8 +272,8 @@
 </div>
 
 <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
-<script src="app.js?v=1"></script>
-<script src="ui.js?v=2"></script>
+<script src="app.js?v=2"></script>
+<script src="ui.js?v=3"></script>
 <script>
 lucide.createIcons();
 let _liQ = false;

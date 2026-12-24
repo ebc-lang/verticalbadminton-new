@@ -115,6 +115,7 @@ function fitRows() {
 
 function drawPlayers(still) {
     _reco = recommend();
+    const X = matchContext();
     const picking = S.selectedIds.length > 0 && S.selectedIds.length < 4;
     // 첫 게임 전에는 숫자가 모두 0이라 빼고, 도착 체크를 이어서 하도록 이름 순서를 그대로 둠
     const prep = !S.gameLog.length && !S.courts.some(c => c.game);
@@ -130,7 +131,7 @@ function drawPlayers(still) {
     _shown = list.map(p => p.id);
 
     const row = p => {
-        const free = isFree(p), first = free && p.restCount >= CONFIG.MAX_REST;
+        const free = isFree(p), first = free && p.restCount >= X.restLimit;
         const types = prep ? [] : getLastGameTypes(p.name, Infinity), past = pastTags(p, types);
         const kinds = [...new Set(_reco.filter(g => g.people.includes(p)).map(g => g.kind.includes('3') ? '3:1' : g.kind))]; // 남3·여1과 여3·남1은 함께 3:1로 한 번만
         const info = kinds.length ? `<em class="why">추천${kinds.map(k => `<u data-t="${typeOf(k)}">${k}</u>`).join('')}</em>`
@@ -158,7 +159,7 @@ function drawPlayers(still) {
     bench.className = `bench${prep ? ' prep' : ''}${wc + mc > 2 ? ` c${wc}${mc}` : ''}`;
     $('#playerList').innerHTML = S.players.length ? col('여자', 'w', W, wc) + col('남자', 'm', M, mc)
         : `<div class="begin"><h2>오늘 온 사람을 불러오세요</h2><button class="go" onclick="loadFromSheet()">시트 불러오기</button><button class="plain" onclick="$('#btnAddManual').click()">한 명씩 직접 추가</button></div>`;
-    $('#repeatSlot').innerHTML = repeatHtml(repeatGroups(matchContext()), n => `${n}게임`);
+    $('#repeatSlot').innerHTML = repeatHtml(repeatGroups(X), n => `${n}게임`);
     _popped = null;
     fitRows();
     if (!still && !matchMedia('(prefers-reduced-motion:reduce)').matches) $$('.row').forEach(r => {

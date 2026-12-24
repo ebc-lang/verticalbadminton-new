@@ -7,7 +7,7 @@
    3. 남3·여1 / 여3·남1 허용 (소수 성별 급수 보정)
    4. 고정 파트너는 자동 3게임까지
    5. 혼복은 남자 급수가 높은 팀 우선
-   6. 2연속까지, 6게임 쉬면 우선 투입
+   6. 2연속까지. 오래 쉬면 우선 투입하고, 그 게임 수는 인원에 맞춰 자동 (메뉴에서 직접 선택 가능)
    7. 셔틀콕 체크 = 도착. 늦게 온 사람은 첫 게임만 조금 우선, 이후 평균에 맞춤
    직접 매칭은 제한 없이 가능하고, 고르는 동안 규칙에 맞는 인원을 추천
    ============================================ */
@@ -22,8 +22,9 @@ const CONFIG = {
     APPS_SCRIPT_URL: '',
     DEFAULT_COURTS: 3,
     LV: { A:5, B:4, C:3, D:2, E:1 },
-    // 이 게임 수만큼 쉬면 다음 매칭에 먼저 투입 (화면에서 조절)
-    MAX_REST: 6,
+    // 우선 투입 권장값: 평균으로 쉬는 게임 수(기다리는 인원 / 4)보다 REST_OVER게임 더 쉬면 다음 매칭에 먼저 투입. 적어도 REST_MIN게임
+    REST_OVER: 3,
+    REST_MIN: 6,
     // 연속 출전 최대 게임 수
     MAX_STREAK: 2,
     // 고정 파트너를 자동으로 함께 넣는 최대 게임 수
@@ -59,6 +60,7 @@ const S = {
     matchType: 'auto',
     selectedIds: [],
     pairs: [],          // 고정 파트너 [[playerId, playerId], ...]
+    restPick: 0,        // 직접 고른 우선 투입 게임 수. 0이면 인원별 권장값
     sheetMembers: [],
     gameLog: [],        // 완료된 게임 기록 [{gameNum, type, court, teamA:[{name,level,gender}], teamB:[...], duration, time}]
     _cid:0, _pid:0, _gid:0,
@@ -749,6 +751,8 @@ function matchContext() {
     X.active = S.players.filter(p => (p.status === 'waiting' || p.status === 'playing') && isHere(p));
     X.waiting = X.active.length - 4 * S.courts.length;
     X.lim = limitsFor(X.waiting);
+    X.restAuto = Math.max(CONFIG.REST_MIN, Math.floor(X.waiting / 4) + CONFIG.REST_OVER);
+    X.restLimit = S.restPick || X.restAuto;
     X.played = p => (X.count[p.id] || 0) + (p.adj || 0);
     X.minPlayed = Math.min(...X.active.map(X.played));
     // 지금 짜는 게임보다 먼저 들어갈 대기 게임 수 (빈 코트에 바로 들어갈 게임은 제외)
@@ -880,7 +884,7 @@ function evalFour(four, X, fixed = []) {
         if (kind === '남3·여1' && p.gender === '여') over(p, X.threeOne, CONFIG.THREE_ONE_MAX, '남3·여1');
         if (kind === '여3·남1') over(p, X.oneThree, CONFIG.ONE_THREE_MAX, '여3·남1');
 
-        const more = X.played(p) - X.minPlayed, rest = X.rest(p), left = CONFIG.MAX_REST - rest;
+        const more = X.played(p) - X.minPlayed, rest = X.rest(p), left = X.restLimit - rest;
         score += 22 * more + 14 * more * more;
         score -= 6 * rest + (left <= 0 ? 3000 * (1 - left) : left === 1 ? 250 : left === 2 ? 60 : 0);
         if ((p.streak || 0) >= CONFIG.MAX_STREAK && rest === 0) {
@@ -1220,7 +1224,7 @@ let _reco = []; // 직접 매칭 추천 (목록과 매칭 패널이 함께 사�
 function renderPlayers() {
     _reco = recommend();
     const list = $('#playerList');
-    const filter = $('.chip.active')?.dataset.filter || 'all';
+    const filter = $('.chip.active')?.dataset.filter || 'all', { restLimit } = matchContext();
 
     // 대기열에 편성된 인원 id (게임중과 동일하게 선택 불가 처리)
     const queuedIds = new Set();
@@ -1253,7 +1257,7 @@ function renderPlayers() {
             const genderCls = p.gender === '남' ? 'male' : 'female';
             const isQueued = queuedIds.has(p.id) && p.status === 'waiting';
             const restVal = (p.status === 'waiting' || p.status === 'playing') && isHere(p) ? p.restCount : '-';
-            const restCls = (p.restCount >= CONFIG.MAX_REST && p.status === 'waiting') ? 'urgent' : '';
+            const restCls = (p.restCount >= restLimit && p.status === 'waiting') ? 'urgent' : '';
             const typeClsMap = { '남복':'male', '여복':'female', '혼복':'mixed', '혼합':'special' };
             const recoKinds = _reco.filter(g => g.people.includes(p)).map(g => g.kind);
             const lastTypes = getLastGameTypes(p.name, Infinity);
@@ -1355,7 +1359,12 @@ function renderPreview() {
 
 /** 지금 인원에 적용되는 기준 표시 */
 function renderRuleInfo() {
-    const { active, lim } = matchContext();
+    const { active, lim, restAuto, restLimit } = matchContext(), auto = !S.restPick, slider = $('#restThreshold');
+    slider.value = restLimit;
+    slider.disabled = auto;
+    $('#restThresholdVal').textContent = `${restLimit}게임`;
+    [['#btnRestAuto', auto], ['#btnRestPick', !auto]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); });
+    $('#restInfo').textContent = auto ? `${active.length}명 권장값` : `${active.length}명 권장은 ${restAuto}게임`;
     $('#ruleInfo').innerHTML = `참석 <b>${active.length}명</b> 기준: 같은 상대 <b>${lim.meet}번</b> · 여자 혼복 <b>${lim.mixed}게임</b> · 대기 게임 <b>${lim.queue}개</b>`;
 }
 
@@ -1562,24 +1571,13 @@ function togglePlayerPanel() {
 }
 
 // ============ 우선 투입 기준 ============
+/** 직접 고른 게임 수로 바꿈. 0이면 인원별 권장값(자동) */
 function setRestThreshold(val) {
     const n = parseInt(val, 10);
     if (isNaN(n)) return;
-    CONFIG.MAX_REST = n;
-    const el = $('#restThresholdVal');
-    if (el) el.textContent = n + '게임';
+    S.restPick = n;
     renderPlayers(); renderPreview(); // 쉼 강조(urgent) 표시와 추천 갱신
     saveState();
-}
-
-/** 저장된 임계값을 UI에 반영 */
-function applyRuleUI() {
-    const slider = $('#restThreshold');
-    if (slider) {
-        slider.value = CONFIG.MAX_REST;
-        const el = $('#restThresholdVal');
-        if (el) el.textContent = CONFIG.MAX_REST + '게임';
-    }
 }
 
 // ============ 자동 저장 / 복원 (추가 기능: localStorage) ============
@@ -1627,7 +1625,7 @@ function saveState() {
             pairs: S.pairs,
             gameLog: S.gameLog,
             _cid: S._cid, _pid: S._pid, _gid: S._gid,
-            restLimit: CONFIG.MAX_REST,
+            restPick: S.restPick,
             attExported: _attendanceExported,
             lastGameDay: S.lastGameDay,
             exportedGameNums: [..._exportedGameNums],
@@ -1648,7 +1646,7 @@ function applyStateData(data) {
     S.pairs = Array.isArray(data.pairs) ? data.pairs : [];
     S.gameLog = Array.isArray(data.gameLog) ? data.gameLog : [];
     S._cid = data._cid || 0; S._pid = data._pid || 0; S._gid = data._gid || 0;
-    if (typeof data.restLimit === 'number') CONFIG.MAX_REST = data.restLimit;
+    S.restPick = data.restPick || 0;
     S.lastGameDay = data.lastGameDay || '';
     _attendanceExported = !!data.attExported;
     _exportedGameNums = new Set(Array.isArray(data.exportedGameNums) ? data.exportedGameNums : []);
@@ -1917,9 +1915,10 @@ function initEvents() {
     $('#btnConfirmSave').onclick = confirmSave;
     $('#btnAutoMatch').onclick = () => autoMatch();
 
-    // 우선 투입 임계값
-    const restSlider = $('#restThreshold');
-    if (restSlider) restSlider.oninput = e => setRestThreshold(e.target.value);
+    // 우선 투입: 자동(인원별 권장값) / 직접 선택
+    $('#restThreshold').oninput = e => setRestThreshold(e.target.value);
+    $('#btnRestAuto').onclick = () => setRestThreshold(0);
+    $('#btnRestPick').onclick = () => setRestThreshold($('#restThreshold').value);
 
     // 선수 삭제 확인 / 데이터 초기화 (추가 기능)
     $('#btnConfirmDelPlayer').onclick = doRemovePlayer;
@@ -1978,7 +1977,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (restored) {
         restoreTimers();
         setAttExportStatus(_attendanceExported);
-        applyRuleUI();
         renderAll();
         checkGameLogExportedFromSheet();
         checkAttendanceExportedFromSheet();
@@ -1986,7 +1984,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
         setAttExportStatus(false);
         initCourts();
-        applyRuleUI();
         renderAll();
     }
     startAutoAttendance();
