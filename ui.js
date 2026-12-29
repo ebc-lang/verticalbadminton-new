@@ -31,11 +31,32 @@ const pastTags = (p, types, max = PAST_MAX) => {
     return n ? `<div class="tags">${types.slice(0, n).map((t, i) => `<button data-t="${t}" onclick="showPast('${p.id}',${i})" aria-label="${esc(p.name)} ${i ? `${i + 1}번째 전` : '바로 전'} 게임 ${t}, 상대 보기">${t}</button>`).join('')}${types.length > n ? `<button onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 지난 게임 모두 보기">+${types.length - n}</button>` : ''}</div>` : '';
 };
 
-/** 코트 · 다음 게임에 들어가는 한 팀 */
-const side = ids => `<div class="side">${ids.map(id => {
-    const p = who(id), owes = shuttleMode() && !p.shuttle;
-    return `<button class="pl${long(p)}${p.status === 'playing' ? ' busy' : ''}" onclick="openPerson('${id}')"${owes ? ` aria-label="${esc(p.name)} 셔틀콕 미제출"` : ''}>${badge(p)}<span>${esc(p.name)}</span>${owes ? COCK : ''}</button>`;
+/** 코트 · 다음 게임에 들어가는 한 팀. 코트에서는 누르면 그 사람의 기록, 대기열(g)에서는 누르면 다른 사람으로 바꾸기 */
+const side = (ids, g) => `<div class="side">${ids.map(id => {
+    const p = who(id), owes = shuttleMode() && !p.shuttle, label = [g && '바꾸기', owes && '셔틀콕 미제출'].filter(Boolean).join(', ');
+    return `<button class="pl${long(p)}${p.status === 'playing' ? ' busy' : ''}${g && _swap?.out === id ? ' out' : ''}${g && _swapped === id ? ' in' : ''}" onclick="${g ? `tapQueued('${g.id}','${id}')` : `openPerson('${id}')`}"${label ? ` aria-label="${esc(p.name)} ${label}"` : ''}>${badge(p)}<span>${esc(p.name)}</span>${owes ? COCK : ''}</button>`;
 }).join('')}</div>`;
+
+/* ---- 대기열에서 사람 바꾸기: 대기열의 이름을 누르고, 대기 명단이나 추천에서 넣을 사람을 누르면 바로 바뀜 ---- */
+let _swap = null, _swapped = null; // _swap = 바꾸는 중인 자리 { gid, out }, _swapped = 방금 들어간 사람
+/** 바꾸는 중인 대기 게임과 남는 세 명. 바꿨거나 그 게임이 시작 · 삭제됐으면 바꾸기도 끝남 */
+function swapNow() {
+    const game = _swap && S.queue.find(g => g.id === _swap.gid && [...g.teamA, ...g.teamB].includes(_swap.out));
+    if (!game) { _swap = null; return null; }
+    return { game, out:_swap.out, stay:[...game.teamA, ...game.teamB].filter(id => id !== _swap.out) };
+}
+const drawSwap = () => { renderQueue(); renderPlayers(); renderPreview(); };
+function endSwap() { _swap = null; drawSwap(); }
+/** 고정 파트너를 누르면 바꾸기를 그만두고 직접 짜기로 */
+function tapPair(i) { if (_swap) endSwap(); selectPair(i); }
+/** 대기열의 이름. 같은 이름을 다시 누르면 취소 */
+function tapQueued(gid, out) { _swap = _swap?.out === out ? null : { gid, out }; drawSwap(); }
+function swapIn(id) {
+    const sw = swapNow();
+    _swapped = id; swapQueued(sw.game.id, sw.out, id); _swapped = null;
+}
+/** 자리가 바뀐 직후 잠깐 막음. 두 번 누른 것이 그 자리에 막 온 버튼이나 사람에 닿지 않게 */
+const holdTap = el => { el.inert = true; clearTimeout(el._hold); el._hold = setTimeout(() => { el.inert = false; }, 350); };
 
 /** 오늘 끝난 게임의 평균 시간(초). 3게임이 넘어야 씀 */
 const avgTime = () => S.gameLog.length < 3 ? 0 : S.gameLog.reduce((s, g) => s + (g.duration || 0), 0) / S.gameLog.length;
@@ -67,12 +88,14 @@ renderCourts = () => {
 const queueBox = $('#queueList');
 renderQueue = () => {
     const n = S.queue.length;
+    swapNow();
     $('#queueCount').textContent = n;
+    $('#queueHint').hidden = !n;
     // 검은 버튼은 지금 할 일 하나에만. 대기 게임이 있거나 사람이 모자라면 자동 매칭은 흰 버튼
     $('.dock').classList.toggle('later', n > 0 || S.players.length < 4);
     queueBox.innerHTML = n ? S.queue.map((g, i) => {
         const stuck = isStuck(g);
-        return `<article class="duo next" data-t="${g.type}">${side(g.teamA)}<p class="mid${stuck ? ' stuck' : ''}"><small>${stuck ? '시작 불가' : n > 1 ? `다음 ${i + 1}` : '다음'}</small><b>${g.type}</b></p>${side(g.teamB)}<button class="x" onclick="removeFromQueue('${g.id}')" aria-label="대기 게임 삭제">${icon('x')}</button></article>`;
+        return `<article class="duo next" data-t="${g.type}">${side(g.teamA, g)}<p class="mid${stuck ? ' stuck' : ''}"><small>${stuck ? '시작 불가' : n > 1 ? `다음 ${i + 1}` : '다음'}</small><b>${g.type}</b></p>${side(g.teamB, g)}<button class="x" onclick="removeFromQueue('${g.id}')" aria-label="대기 게임 삭제">${icon('x')}</button></article>`;
     }).join('') : '<p class="none">대기 게임이 없습니다</p>';
     fitQueue();
 };
@@ -109,10 +132,11 @@ function seats() {
 }
 /** 직접 고를 수 있는 사람. 추천이 아니어도 고를 수 있음 */
 const canPick = p => p.status === 'waiting' && !inQueue(p.id);
-/** 휴식 · 늦참 · 대기열 · 게임중인 사람은 고르지 않고 상태와 기록을 보여줌 */
+/** 휴식 · 늦참 · 대기열 · 게임중인 사람은 고르지 않고 상태와 기록을 보여줌. 대기열에서 바꾸는 중이면 그 자리에 바로 넣음 */
 function tapName(id) {
-    if (canPick(who(id))) toggleSelect(id);
-    else openPerson(id);
+    if (!canPick(who(id))) openPerson(id);
+    else if (swapNow()) swapIn(id);
+    else toggleSelect(id);
 }
 const bench = $('.bench');
 const HEAD = 40, PEEK = 44, ROW_MIN = 40, ROW_MAX = 60; // HEAD = 머리줄과 아래 여백, PEEK = 아래쪽 명단의 머리글과 첫 줄이 걸쳐 보일 자리
@@ -130,9 +154,10 @@ function split(w, m) {
 }
 
 function drawPlayers(still) {
-    _reco = recommend();
+    const sw = swapNow();
+    _reco = recommend(sw);
     const X = matchContext();
-    const picking = S.selectedIds.length > 0 && S.selectedIds.length < 4;
+    const picking = !!sw || S.selectedIds.length > 0 && S.selectedIds.length < 4;
     // 첫 게임 전에는 숫자가 모두 0이라 빼고, 도착 체크를 이어서 하도록 이름 순서를 그대로 둠
     const prep = !S.gameLog.length && !S.courts.some(c => c.game);
     const isFree = p => p.status === 'waiting' && isHere(p);
@@ -156,8 +181,9 @@ function drawPlayers(still) {
         const info = at ? (prep ? `<em class="why">${at}</em>` : `<span class="gm"><b>${p.gameCount}</b></span><em class="rs">${at}</em>`)
             : !free ? (prep && p.status === 'waiting' ? '' : `<em class="why">${p.status === 'resting' ? '휴식' : p.status === 'late' ? '늦참' : '미도착'}</em>`)
             : prep ? '' : `<span class="gm"><b>${p.gameCount}</b></span><span class="rs"><b>${p.restCount}</b></span>`;
-        return `<div class="row ${sexCls(p)}${long(p)}${p.selected ? ' on' : ''}${reco ? ' fit' : ''}${picking && !canPick(p) ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
-            <button class="pick" onclick="tapName('${p.id}')" ${at ? 'aria-haspopup="dialog"' : `aria-pressed="${!!p.selected}"`}><span class="lv">${badge(p)}${partnerOf(p.id) ? icon('link') : ''}</span><strong>${esc(p.name)}</strong>${tip}${info}</button>${past}
+        const on = p.selected && !sw; // 바꾸는 동안에는 직접 짜기에 골라 둔 표시를 잠시 감춤
+        return `<div class="row ${sexCls(p)}${long(p)}${on ? ' on' : ''}${reco ? ' fit' : ''}${picking && !canPick(p) ? ' dim' : ''}${first ? ' first' : ''}${free ? '' : ' away'}${past ? ' played' : ''}" data-id="${p.id}">
+            <button class="pick" onclick="tapName('${p.id}')" ${at ? 'aria-haspopup="dialog"' : `aria-pressed="${on}"`}><span class="lv">${badge(p)}${partnerOf(p.id) ? icon('link') : ''}</span><strong>${esc(p.name)}</strong>${tip}${info}</button>${past}
             <button class="cock${p.shuttle ? ' in' : ''}${_popped === p.id ? ' pop' : ''}" role="checkbox" aria-checked="${!!p.shuttle}" aria-label="${esc(p.name)} 셔틀콕 제출" onclick="tapCock('${p.id}',event)"><span>${COCK}</span></button>
             ${at ? '' : `<button class="more" onclick="openPerson('${p.id}')" aria-label="${esc(p.name)} 상태와 기록">${icon('ellipsis-vertical')}</button>`}</div>`;
     };
@@ -221,7 +247,7 @@ renderPairs = () => {
     $('.pairs').hidden = !S.pairs.length;
     $('#pairList').innerHTML = S.pairs.map((pr, i) => {
         const ps = pr.map(who), n = pairGames(pr);
-        return `<span class="pair ${ps.every(p => p.selected) ? 'on' : ''}"><button onclick="selectPair(${i})">${ps.map(p => esc(p.name)).join(' · ')} <b>${n}/${CONFIG.PAIR_MAX}</b></button><button onclick="removePair(${i},event)" aria-label="고정 해제">${icon('x')}</button></span>`;
+        return `<span class="pair ${!_swap && ps.every(p => p.selected) ? 'on' : ''}"><button onclick="tapPair(${i})">${ps.map(p => esc(p.name)).join(' · ')} <b>${n}/${CONFIG.PAIR_MAX}</b></button><button onclick="removePair(${i},event)" aria-label="고정 해제">${icon('x')}</button></span>`;
     }).join('');
     fitRows();
 };
@@ -229,15 +255,25 @@ renderPairs = () => {
 repeatHtml = (groups, label) => groups.length ? `<div class="line again"><h3>계속 같이 뜀</h3><div>${groups.map(g => `<span>${g.ids.map(id => esc(who(id).name)).join(' · ')} <b>${label(g.n)}</b></span>`).join('')}</div></div>` : '';
 
 /* ---- 게임 짜기 ---- */
-let _lastPick = 0, _holdTap = 0;
+let _lastPick = 0, _lastSwap = null;
+// 기존 앱처럼 유형마다 한 줄. 맞는 사람이 없는 유형도 알려 줌
+const NO_RECO = '<p>규칙에 맞는 인원이 없습니다</p>';
+const recoLines = () => `<div class="reco">${_reco.map(g => `<div data-t="${typeOf(g.kind)}"><b>${g.kind}</b>${g.people.map(p => `<button class="${sexCls(p)}${long(p)}" onclick="tapName('${p.id}')" aria-label="${esc(p.name)} ${p.level} 추천, 고르기"><i>${p.level}</i>${esc(p.name)}</button>`).join('') || NO_RECO}</div>`).join('') || NO_RECO}</div>`;
 renderPreview = () => {
     renderPairs(); renderRuleInfo();
-    const ps = S.selectedIds.map(who), n = ps.length, grew = n > _lastPick, dock = $('.dock');
-    // 고른 인원이 달라지면 추천, 버튼, 대기열의 자리가 바뀜. 두 번 누른 것이 그 자리에 막 온 버튼에 닿지 않게 잠깐 막음
-    if (n !== _lastPick) { dock.inert = true; clearTimeout(_holdTap); _holdTap = setTimeout(() => { dock.inert = false; }, 350); }
-    _lastPick = n;
-    dock.classList.toggle('selecting', n > 0);
-    dock.classList.toggle('picking', n > 0 && n < 4);
+    const ps = S.selectedIds.map(who), n = ps.length, grew = n > _lastPick, dock = $('.dock'), sw = swapNow(), out = sw && sw.out;
+    // 고른 인원이나 바꿀 사람이 달라지면 추천, 버튼, 대기열의 자리가 바뀜
+    if (n !== _lastPick || out !== _lastSwap) holdTap(dock);
+    if (_lastSwap && !sw) holdTap(bench); // 바꾸고 나면 명단의 줄도 바뀜
+    _lastPick = n; _lastSwap = out;
+    dock.classList.toggle('selecting', !!sw || n > 0);
+    dock.classList.toggle('picking', !!sw || n > 0 && n < 4);
+    if (sw) {
+        const p = who(sw.out);
+        $('#previewArea').innerHTML = `<article class="duo make swap" data-t="${sw.game.type}"><p><small>빼는 사람</small><b class="pl out${long(p)}">${badge(p)}<span>${esc(p.name)}</span></b></p>${icon('arrow-right')}<p><small>넣을 사람</small><b class="pl slot blank"><span>명단에서 선택</span></b></p><button class="plain" onclick="endSwap()">취소</button></article>`;
+        $('#pickCtl').innerHTML = `${recoLines()}<p class="tail">추천이 아닌 사람도 명단에서 고를 수 있습니다</p>`;
+        return;
+    }
     const slot = p => p ? `<button class="pl slot${long(p)}${grew && p === ps[n - 1] ? ' new' : ''}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} 빼기">${badge(p)}<span>${esc(p.name)}</span>${icon('x')}</button>` : `<span class="pl slot blank"></span>`;
     let a = [ps[0], ps[1]], b = [ps[2], ps[3]], mid = `<small>직접 짜기</small><b>${n}/4</b>`, kind = '', ctl = '';
     if (n === 4) {
@@ -246,10 +282,7 @@ renderPreview = () => {
         const warn = [...r.counts, ...repeatGroups(X, S.selectedIds).map(g => `${g.ids.map(id => who(id).name).join('·')} 이번이 ${g.n + 1}번째`)];
         ctl = `<p class="say"><b>${kind}</b> ${gap ? `급수 합 ${gap}점 차이` : '두 팀 급수 합이 같습니다'}${warn.length ? `<small>${warn.map(esc).join(' / ')}</small>` : ''}</p><button class="plain" onclick="clearSelection()">비우기</button><button class="go" onclick="manualMatch()">대기열 추가</button>`;
     } else if (n) {
-        // 기존 앱처럼 유형마다 한 줄. 맞는 사람이 없는 유형도 알려 줌
-        const none = '<p>규칙에 맞는 인원이 없습니다</p>';
-        const line = g => `<div data-t="${typeOf(g.kind)}"><b>${g.kind}</b>${g.people.map(p => `<button class="${sexCls(p)}${long(p)}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} ${p.level} 추천, 고르기"><i>${p.level}</i>${esc(p.name)}</button>`).join('') || none}</div>`;
-        ctl = `<p class="more-pick"><b>${4 - n}명</b> 더 선택하세요</p>${n === 2 && !S.selectedIds.some(partnerOf) ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button><div class="reco">${_reco.map(line).join('') || none}</div>`;
+        ctl = `<p class="more-pick"><b>${4 - n}명</b> 더 선택하세요</p>${n === 2 && !S.selectedIds.some(partnerOf) ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button>${recoLines()}`;
     }
     $('#previewArea').innerHTML = !n ? '<p class="make guide"><b>직접 짜기</b>대기 인원에서 한 명을 고르면<br>함께 칠 인원을 추천합니다</p>' : `<article class="duo make${n ? ' busy' : ''}"${kind ? ` data-t="${typeOf(kind)}"` : ''}><div class="side">${slot(a[0])}${slot(a[1])}</div><p class="mid">${mid}</p><div class="side">${slot(b[0])}${slot(b[1])}</div></article>`;
     $('#pickCtl').innerHTML = ctl;

@@ -9,7 +9,7 @@
    5. 혼복은 남자 급수가 높은 팀 우선
    6. 2연속까지. 오래 쉬면 우선 투입하고, 그 게임 수는 인원에 맞춰 자동 (메뉴에서 직접 선택 가능)
    7. 셔틀콕 체크 = 도착. 늦게 온 사람은 첫 게임만 조금 우선, 이후 평균에 맞춤
-   직접 매칭은 제한 없이 가능하고, 고르는 동안 규칙에 맞는 인원을 추천
+   직접 매칭은 제한 없이 가능하고, 고르는 동안 규칙에 맞는 인원을 추천. 대기열에서 사람을 바꿀 때도 같음
    ============================================ */
 
 const CONFIG = {
@@ -724,13 +724,13 @@ function getGameType(four) {
 
 function limitsFor(waiting) { return CONFIG.LIMITS.find(l => waiting >= l.minWaiting); }
 
-/** 완료 + 진행중 + 대기 게임에서 매칭에 필요한 집계를 한 번에 계산 */
-function matchContext() {
+/** 완료 + 진행중 + 대기 게임에서 매칭에 필요한 집계를 한 번에 계산. edit: 사람을 바꾸는 중인 대기 게임. 아직 짜지 않은 게임으로 보고 셈 */
+function matchContext(edit = null) {
     const byId = new Map(S.players.map(p => [p.id, p]));
     const byName = new Map(S.players.map(p => [p.name, p]));
     const X = { count:{}, meet:{}, partner:{}, mixed:{}, threeOne:{}, oneThree:{}, games:[], kinds:[] };
     const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
-    const live = [...S.courts.map(c => c.game).filter(Boolean), ...S.queue].map(g => [g.teamA, g.teamB].map(t => t.map(id => byId.get(id))));
+    const live = [...S.courts.map(c => c.game).filter(Boolean), ...S.queue.filter(g => g !== edit)].map(g => [g.teamA, g.teamB].map(t => t.map(id => byId.get(id))));
     const done = S.gameLog.map(g => [g.teamA, g.teamB].map(t => t.map(p => byName.get(p.name))));
     for (const teams of [...done, ...live]) {
         const [tA, tB] = teams.map(t => t.filter(Boolean)); // 삭제된 선수 제외
@@ -756,7 +756,7 @@ function matchContext() {
     X.played = p => (X.count[p.id] || 0) + (p.adj || 0);
     X.minPlayed = Math.min(...X.active.map(X.played));
     // 지금 짜는 게임보다 먼저 들어갈 대기 게임 수 (빈 코트에 바로 들어갈 게임은 제외)
-    X.ahead = Math.max(0, S.queue.length - S.courts.filter(c => !c.game).length);
+    X.ahead = Math.max(0, (edit ? S.queue.indexOf(edit) : S.queue.length) - S.courts.filter(c => !c.game).length);
     X.rest = p => p.restCount + (p.bonus || 0) + X.ahead;
     const isActive = id => X.active.some(p => p.id === id);
     X.pairs = S.pairs.map(pr => ({ ids:pr, on:pairGames(pr) < CONFIG.PAIR_MAX && pr.every(isActive), full:pairGames(pr) >= CONFIG.PAIR_MAX }));
@@ -941,14 +941,16 @@ function findBestFour(pool, X, onlyKind) {
 /**
  * 직접 매칭 추천: 지금 고른 사람과 함께 규칙에 맞는 게임을 만들 수 있는 인원을 유형별로 정리
  * → [{ kind, people:[선수...] }] (people이 비면 규칙에 맞는 인원이 없는 유형)
+ * swap: 대기열에서 사람을 바꾸는 중이면 { game, stay }. 남는 세 명을 고른 것으로 보고, 그 게임의 지금 유형을 먼저 보여줌
  */
-function recommend() {
-    const sel = S.selectedIds.map(id => S.players.find(p => p.id === id)).filter(Boolean);
+function recommend(swap = null) {
+    const sel = (swap ? swap.stay : S.selectedIds).map(id => S.players.find(p => p.id === id)).filter(Boolean);
     if (!sel.length || sel.length >= 4) return [];
-    const X = matchContext(), fixed = sel.map(p => p.id);
+    const X = matchContext(swap?.game), fixed = sel.map(p => p.id);
     const pool = getAvailable().filter(p => isHere(p) && !fixed.includes(p.id));
     const canAdd = id => pool.some(p => p.id === id);
-    const only = TYPE_KIND[S.matchType];
+    const only = swap ? null : TYPE_KIND[S.matchType];
+    const now = swap && kindOf([...swap.game.teamA, ...swap.game.teamB].map(id => S.players.find(p => p.id === id)));
     const best = { '남복':new Map(), '여복':new Map(), '혼복':new Map(), '남3·여1':new Map(), '여3·남1':new Map() };
     eachFour(sel, pool, four => {
         const kind = kindOf(four);
@@ -969,7 +971,8 @@ function recommend() {
     };
     return Object.entries(best)
         .map(([kind, m]) => ({ kind, people:top(m) }))
-        .filter(g => g.people.length || (possible[g.kind] && (!only || only === g.kind)));
+        .filter(g => g.people.length || (possible[g.kind] && (!only || only === g.kind)))
+        .sort((a, b) => (b.kind === now) - (a.kind === now));
 }
 
 // ============ 고정 파트너 ============
@@ -1120,6 +1123,27 @@ function addToQueue({ teamA, teamB }) {
 }
 
 function removeFromQueue(gid) { S.queue = S.queue.filter(g => g.id !== gid); renderAll(); }
+
+/** 대기 게임의 한 명(outId)을 기다리는 사람(inId)과 바꿈. 누른 그 자리에 들어가고, 급수 합이 더 맞는 나누기가 있을 때만 직접 매칭처럼 팀을 다시 나눔 */
+function swapQueued(gid, outId, inId, confirmed = false) {
+    const g = S.queue.find(x => x.id === gid), find = id => S.players.find(p => p.id === id), p = find(inId);
+    const ids = g ? [...g.teamA, ...g.teamB] : [];
+    if (!ids.includes(outId) || p?.status !== 'waiting' || queuedGame(inId)) return;
+    const four = ids.map(id => id === outId ? p : find(id)), has = id => four.some(x => x.id === id);
+    const pair = S.pairs.find(pr => pr.includes(inId) && pr.every(has));
+    if (pair && !confirmed && pairGames(pair) >= CONFIG.PAIR_MAX) { noticePairFull(pair, () => swapQueued(gid, outId, inId, true)); return; }
+    arrive(p, 'manual'); // 직접 넣은 사람은 와 있는 사람
+    const X = matchContext(g), sp = manualSplit(four, { partner:{} }), gap = Math.abs(sp.sumA - sp.sumB);
+    const notes = [...(gap > 1 ? [`급수 합 ${gap}점 차이`] : []), ...evalFour(four, X).counts, ...repeatGroups(X, four.map(x => x.id)).filter(r => r.ids.includes(inId)).map(r => `${r.ids.map(id => find(id).name).join('·')} 이번이 ${r.n + 1}번째`)];
+    // 팀을 다시 나눠도 새로 들어간 사람은 누른 자리에, 나머지는 되도록 있던 자리에 보이게 놓음
+    const k = four.indexOf(p), o = k < 2 ? 2 : 0, [mine, other] = sp.teamA.includes(p) ? [sp.teamA, sp.teamB] : [sp.teamB, sp.teamA], seat = [];
+    if (four[o] === other[1] || four[o + 1] === other[0]) other.reverse();
+    seat[k] = p; seat[k ^ 1] = mine.find(x => x !== p); seat[o] = other[0]; seat[o + 1] = other[1];
+    Object.assign(g, { teamA:seat.slice(0, 2).map(x => x.id), teamB:seat.slice(2).map(x => x.id), type:getGameType(four) });
+    p.selected = false;
+    S.selectedIds = S.selectedIds.filter(id => id !== inId);
+    renderAll(); toast([`${find(outId).name} → ${p.name} 교체`, ...notes].join(' · '), 'ok');
+}
 
 // ============ RENDERING ============
 function renderAll() { renderCourts(); renderPlayers(); renderQueue(); renderPreview(); if (courtsCollapsed) renderCourtsSummary(); refreshGameExportStatus(); refreshAttExportStatus(); saveState(); }

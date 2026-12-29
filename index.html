@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>버티컬 새 디자인</title>
-    <link rel="stylesheet" href="styles.css?v=7">
+    <link rel="stylesheet" href="styles.css?v=8">
 
     <!-- 홈 화면에 추가 -->
     <link rel="manifest" href="manifest.json">
@@ -49,7 +49,7 @@
         </div>
         <div id="previewArea" aria-label="직접 짜기"></div>
         <div class="ctl" id="pickCtl"></div>
-        <div class="queue"><h2>대기열 <b id="queueCount"></b></h2><div id="queueList" aria-label="대기 게임"></div></div>
+        <div class="queue"><h2>대기열 <b id="queueCount"></b><small id="queueHint" hidden>이름을 누르면 사람을 바꿀 수 있습니다</small></h2><div id="queueList" aria-label="대기 게임"></div></div>
     </section>
 </main>
 
@@ -272,8 +272,8 @@
 </div>
 
 <script src="https://unpkg.com/lucide@0.454.0/dist/umd/lucide.min.js"></script>
-<script src="app.js?v=3"></script>
-<script src="ui.js?v=6"></script>
+<script src="app.js?v=4"></script>
+<script src="ui.js?v=7"></script>
 <script>
 lucide.createIcons();
 let _liQ = false;
