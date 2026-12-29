@@ -97,14 +97,15 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 @container (max-width:220px) { .others .gm,.others .tags button:nth-last-child(n+5) { display:none; } } /* 좁은 창에서만. 긴 이름이 겹치지 않게 */
 .others .gm { width:30px; } .others .rs { width:44px; font-style:normal; font-size:11px; font-weight:600; letter-spacing:-.03em; white-space:nowrap; color:var(--sub); }
 
-/* ---- 아래: 대기열과 직접 짜기 ---- */
-.dock { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:end; gap:8px 14px; padding:4px 14px max(12px,env(safe-area-inset-bottom)); background:var(--card); box-shadow:0 -1px 0 var(--line); }
+/* ---- 짜기: 위에서 짜고(자동 매칭 · 직접 짜기) 아래 대기열에 쌓임. 직접 고르는 동안에는 자동 매칭을 감추고 그 자리부터 직접 짜기가 씀 ---- */
+.dock { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-auto-flow:dense; align-items:end; gap:8px 14px; padding:4px 14px max(12px,env(safe-area-inset-bottom)); background:var(--card); box-shadow:0 -1px 0 var(--line); }
 .queue { display:flex; flex-direction:column; min-height:0; } .queue h2 { flex:none; height:24px; }
 #queueList { flex:1; min-height:0; height:78px; display:grid; align-content:start; grid-auto-rows:minmax(44px,62px); gap:6px; overflow-y:auto; border-radius:var(--r); }
 .duo { position:relative; display:grid; grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr); align-items:stretch; border-radius:var(--r); }
 .duo .side { padding:4px 0; } .duo .pl.busy { opacity:.5; }
 .mid { display:grid; align-content:center; justify-items:center; text-align:center; line-height:1.2; } .mid small { font-size:11px; font-weight:600; color:var(--sub); white-space:nowrap; } .mid b { font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; } .mid.stuck small { color:var(--warn); }
 .next { background:var(--t2); padding:0 40px 0 12px; } .next .mid b { color:var(--t); } .next .x { position:absolute; right:0; top:0; bottom:0; width:42px; display:grid; place-items:center; color:var(--sub); }
+#queueList.tight { visibility:hidden; } /* 한 줄도 안 들어가면 개수만 */
 .none { display:grid; place-items:center; border-radius:var(--r); background:var(--bg); color:var(--sub); font-weight:600; }
 /* 카드로 다 들어가지 않을 만큼 많으면 한 게임을 한 줄로 */
 #queueList.slim { grid-auto-rows:minmax(30px,40px); gap:5px; } .slim .next { grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); padding-left:11px; border-radius:var(--r2); }
@@ -113,7 +114,7 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 .make { height:78px; box-shadow:inset 0 0 0 1.5px var(--line); padding:0 6px; } .make[data-t] { background:var(--t2); box-shadow:inset 0 0 0 1.5px var(--t); } .make .side { gap:4px; padding:5px 0; }
 .slot { width:100%; padding:0 7px 0 4px; border-radius:var(--r2); background:var(--bg); } .slot span { flex:1; } .slot svg.lucide { width:13px; height:13px; color:var(--sub); } .make[data-t] .slot { background:#fff; } .slot.blank { justify-content:center; background:none; border:1.5px dashed var(--edge); font-size:11px; font-weight:600; letter-spacing:-.01em; color:var(--sub); } .slot.blank span { flex:none; }
 .slot.new { animation:drop .22s cubic-bezier(.2,.9,.3,1.2); } @keyframes drop { from { transform:translateY(-10px); opacity:.2; } }
-.ctl { grid-column:1/-1; display:flex; align-items:center; gap:10px; min-height:48px; } .dock:not(.selecting) #pickCtl,.dock.selecting .ctl:not(#pickCtl) { display:none; }
+.ctl { grid-column:1/-1; display:flex; align-items:center; gap:10px; min-height:48px; } .dock:not(.selecting) #pickCtl,.selecting #autoCtl { display:none; }
 .type-tabs { flex:1; display:flex; gap:3px; padding:3px; background:#e4e6ed; border-radius:var(--r); } .type-tab { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; height:42px; font-size:12px; font-weight:600; color:var(--sub); border-radius:var(--r2); white-space:nowrap; } .type-tab[data-t]::before { content:''; width:7px; height:7px; border-radius:2px; background:var(--t); } .type-tab.active { background:#fff; color:var(--ink); font-weight:700; box-shadow:0 1px 3px rgba(21,23,28,.16); }
 .go { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:48px; padding:0 26px; font-size:13px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; }
 .plain { height:48px; padding:0 15px; font-weight:700; white-space:nowrap; } .plain,.later #btnAutoMatch { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--edge); }
@@ -124,15 +125,15 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 .guide { display:grid; place-content:center; border-radius:var(--r); text-align:center; font-size:11.5px; font-weight:600; line-height:1.4; color:var(--sub); } .guide b { font-size:12px; color:var(--ink); }
 .say { flex:1; line-height:1.35; } .say b { font-size:13px; font-weight:800; margin-right:3px; } .say small { display:block; font-size:11px; font-weight:600; color:var(--warn); }
 
-/* ---- 가로: 왼쪽에 코트와 대기열, 오른쪽 전체가 사람. 코트 · 직접 짜기 · 버튼은 늘 같은 자리, 남는 높이는 대기열이 씀 ---- */
+/* ---- 가로: 왼쪽에 코트와 짜기, 오른쪽 전체가 사람. 코트, 짜는 곳, 대기열 순서. 자동 매칭 때와 네 명을 다 골랐을 때 짜는 곳의 높이가 같아 대기열이 움직이지 않음 ---- */
 @media (orientation:landscape) and (min-width:900px) {
     .app { grid-template:auto minmax(0,1fr) / 336px minmax(0,1fr); grid-template-areas:'c b' 'd b'; } .courts { grid-area:c; } .bench { grid-area:b; padding-left:2px; } .dock { grid-area:d; }
     .floor { flex-direction:column; max-height:calc(100dvh - 370px); padding:2px 14px 6px; overflow:hidden auto; }
     .court { flex:0 0 clamp(88px,13.5dvh,102px); flex-direction:row; } .mat { min-height:0; } .court .av { width:18px; height:18px; font-size:11px; }
     .ops { flex:none; width:126px; height:auto; flex-wrap:wrap; align-content:center; justify-content:flex-end; gap:3px 2px; padding:2px 8px 5px 4px; } .ops p { flex:1 0 100%; display:flex; flex-direction:column; align-items:flex-end; padding-right:2px; } .ops .time { line-height:1.05; } .ops :is(.end,.start,.here) { flex:1; padding:0; }
-    .dock { display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:0 14px 12px; box-shadow:none; background:none; } .queue { flex:1; } #queueList { height:auto; } .none,.make:not([data-t]) { background:#fff; } .none { box-shadow:inset 0 0 0 1.5px var(--line); }
+    .dock { display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:2px 14px 12px; box-shadow:none; background:none; } .queue { flex:1; } #queueList { height:auto; } .none,.make:not([data-t]) { background:#fff; } .none { box-shadow:inset 0 0 0 1.5px var(--line); }
     .make { height:clamp(62px,9.6dvh,72px); } .ctl { flex:none; min-height:104px; flex-wrap:wrap; align-content:space-between; gap:8px; } .type-tabs { flex:1 0 100%; } .ctl .go { flex:1; }
-    .picking #queueList { display:none; } .picking .queue { flex:0 0 auto; } .picking #pickCtl { flex:1; align-content:flex-end; } .picking .reco { flex:1 0 100%; min-height:159px; } .picking .plain { height:40px; padding:0 12px; } .say { flex:1 0 100%; }
+    .picking #pickCtl { align-content:flex-start; } .picking .plain { height:40px; padding:0 12px; } .say { flex:1 0 100%; }
 }
 @media (orientation:portrait) { .wide-only { display:none; } .prep .why { letter-spacing:-.04em; } }
 

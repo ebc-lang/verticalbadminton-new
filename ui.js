@@ -76,9 +76,11 @@ renderQueue = () => {
     }).join('') : '<p class="none">대기 게임이 없습니다</p>';
     fitQueue();
 };
-/** 카드(최소 44px, 사이 6px)로 다 들어가지 않으면 한 게임을 한 줄로 */
+/** 카드(최소 44px, 사이 6px)로 다 들어가지 않으면 한 게임을 한 줄로. 추천이 자리를 많이 써서 한 줄도 안 들어가면 개수만 보여줌 */
 function fitQueue() {
-    queueBox.classList.toggle('slim', S.queue.length * 50 - 6 > queueBox.clientHeight);
+    const h = queueBox.clientHeight;
+    queueBox.classList.toggle('slim', Math.max(1, S.queue.length) * 50 - 6 > h);
+    queueBox.classList.toggle('tight', h < 30);
 }
 new ResizeObserver(fitQueue).observe(queueBox);
 
@@ -227,13 +229,15 @@ renderPairs = () => {
 repeatHtml = (groups, label) => groups.length ? `<div class="line again"><h3>계속 같이 뜀</h3><div>${groups.map(g => `<span>${g.ids.map(id => esc(who(id).name)).join(' · ')} <b>${label(g.n)}</b></span>`).join('')}</div></div>` : '';
 
 /* ---- 게임 짜기 ---- */
-let _lastPick = 0;
+let _lastPick = 0, _holdTap = 0;
 renderPreview = () => {
     renderPairs(); renderRuleInfo();
-    const ps = S.selectedIds.map(who), n = ps.length, grew = n > _lastPick;
+    const ps = S.selectedIds.map(who), n = ps.length, grew = n > _lastPick, dock = $('.dock');
+    // 고른 인원이 달라지면 추천, 버튼, 대기열의 자리가 바뀜. 두 번 누른 것이 그 자리에 막 온 버튼에 닿지 않게 잠깐 막음
+    if (n !== _lastPick) { dock.inert = true; clearTimeout(_holdTap); _holdTap = setTimeout(() => { dock.inert = false; }, 350); }
     _lastPick = n;
-    $('.dock').classList.toggle('selecting', n > 0);
-    $('.dock').classList.toggle('picking', n > 0 && n < 4); // 추천이 보이는 동안 대기열 카드 자리를 빌려 씀
+    dock.classList.toggle('selecting', n > 0);
+    dock.classList.toggle('picking', n > 0 && n < 4);
     const slot = p => p ? `<button class="pl slot${long(p)}${grew && p === ps[n - 1] ? ' new' : ''}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} 빼기">${badge(p)}<span>${esc(p.name)}</span>${icon('x')}</button>` : `<span class="pl slot blank"></span>`;
     let a = [ps[0], ps[1]], b = [ps[2], ps[3]], mid = `<small>직접 짜기</small><b>${n}/4</b>`, kind = '', ctl = '';
     if (n === 4) {
@@ -245,7 +249,7 @@ renderPreview = () => {
         // 기존 앱처럼 유형마다 한 줄. 맞는 사람이 없는 유형도 알려 줌
         const none = '<p>규칙에 맞는 인원이 없습니다</p>';
         const line = g => `<div data-t="${typeOf(g.kind)}"><b>${g.kind}</b>${g.people.map(p => `<button class="${sexCls(p)}${long(p)}" onclick="toggleSelect('${p.id}')" aria-label="${esc(p.name)} ${p.level} 추천, 고르기"><i>${p.level}</i>${esc(p.name)}</button>`).join('') || none}</div>`;
-        ctl = `<div class="reco">${_reco.map(line).join('') || none}</div><p class="more-pick"><b>${4 - n}명</b> 더 선택하세요</p>${n === 2 && !S.selectedIds.some(partnerOf) ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button>`;
+        ctl = `<p class="more-pick"><b>${4 - n}명</b> 더 선택하세요</p>${n === 2 && !S.selectedIds.some(partnerOf) ? '<button class="plain" onclick="addPair()">파트너 고정</button>' : ''}<button class="plain" onclick="clearSelection()">비우기</button><div class="reco">${_reco.map(line).join('') || none}</div>`;
     }
     $('#previewArea').innerHTML = !n ? '<p class="make guide"><b>직접 짜기</b>대기 인원에서 한 명을 고르면<br>함께 칠 인원을 추천합니다</p>' : `<article class="duo make${n ? ' busy' : ''}"${kind ? ` data-t="${typeOf(kind)}"` : ''}><div class="side">${slot(a[0])}${slot(a[1])}</div><p class="mid">${mid}</p><div class="side">${slot(b[0])}${slot(b[1])}</div></article>`;
     $('#pickCtl').innerHTML = ctl;
