@@ -26,6 +26,9 @@ h1,h2,h3,h4 { font-weight:700; letter-spacing:-.02em; }
 .av { flex:none; display:grid; place-items:center; width:19px; height:19px; font:800 11.5px/1 var(--font); color:var(--c); background:var(--c2); border-radius:var(--r2); }
 
 /* ---- 위 ---- */
+/* iPadOS 26부터는 화면 맨 위에 배경색이 있는 고정 칸(폭 90% 이상, 높이 10px 초과)이 없으면 아이패드가 위쪽 줄을 흐리게 덮음. 그 검사를 통과시키는 띠.
+   글자가 없으니 그려지는 것은 없음. 창이나 알림이 가리면 다시 흐려지므로 맨 위에 둠 */
+.top-edge { position:fixed; inset:0 0 auto; z-index:2147483647; height:12px; background-color:var(--bg); background-clip:text; pointer-events:none; }
 .top { flex:none; display:flex; align-items:center; gap:10px; height:44px; padding:0 6px 0 14px; }
 .top h1 { display:flex; align-items:center; gap:5px; font-size:16px; font-weight:800; letter-spacing:-.05em; } .top h1 .ck { width:17px; height:17px; stroke-width:2.2; }
 #currentDate { font-size:11px; color:var(--sub); }
